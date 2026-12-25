@@ -25,22 +25,25 @@ OPENBOT_WEBHOOK_URL = os.getenv("OPENBOT_WEBHOOK_URL", "").strip()
 OPENBOT_WEBHOOK_SECRET = os.getenv("OPENBOT_WEBHOOK_SECRET", "").strip()
 ALLOW_PRIVATE_WEBHOOKS = os.getenv("ALLOW_PRIVATE_WEBHOOKS", "false").lower() == "true"
 
-CORS_ORIGINS = [
-    origin.strip()
-    for origin in os.getenv(
-        "CORS_ORIGINS",
-        "http://localhost:5173,http://localhost:3000,http://localhost:8080,http://127.0.0.1:8080",
-    ).split(",")
-    if origin.strip()
-]
+# Domínio público unificado (aceita "roteiroflow.seudominio.com" ou "https://roteiroflow.seudominio.com")
+APP_DOMAIN = os.getenv("APP_DOMAIN", "").strip().rstrip("/")
+_NORMALIZED_APP_URL = (
+    APP_DOMAIN
+    if APP_DOMAIN.startswith(("http://", "https://"))
+    else (f"https://{APP_DOMAIN}" if APP_DOMAIN else "")
+)
+
+# URL pública completa (usa PUBLIC_APP_URL se informada; caso contrário deriva de APP_DOMAIN)
+PUBLIC_APP_URL = os.getenv("PUBLIC_APP_URL", "").strip().rstrip("/") or _NORMALIZED_APP_URL
+
+_DEFAULT_CORS = _NORMALIZED_APP_URL or "http://localhost:5173,http://localhost:3000,http://localhost:8080,http://127.0.0.1:8080"
+_RAW_CORS = os.getenv("CORS_ORIGINS", "").strip() or _DEFAULT_CORS
+CORS_ORIGINS = [origin.strip() for origin in _RAW_CORS.split(",") if origin.strip()]
 
 SEED_DEMO_DATA = os.getenv("SEED_DEMO_DATA", "true").lower() == "true"
 
 APP_TIMEZONE_NAME = os.getenv("APP_TIMEZONE", "America/Sao_Paulo")
 APP_TIMEZONE = ZoneInfo(APP_TIMEZONE_NAME)
-
-# URL pública do servidor (ex.: https://api.seudominio.com) para exibir endpoint MCP completo
-PUBLIC_APP_URL = os.getenv("PUBLIC_APP_URL", "").strip().rstrip("/")
 
 # Autenticação do primeiro usuário (Super Admin)
 SUPER_ADMIN_NAME = os.getenv("SUPER_ADMIN_NAME", "Super Admin").strip() or "Super Admin"

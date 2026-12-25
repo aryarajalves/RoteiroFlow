@@ -57,3 +57,20 @@ def test_login_invalid_and_valid_and_logout(test_env):
     me = client.get("/api/auth/me")
     assert me.status_code == 200
     assert me.json()["email"] == "admin@teste.local"
+
+
+def test_session_expire_zero_creates_non_expiring_token(test_env):
+    from unittest.mock import patch
+
+    from app.models import User
+    from app.services.auth_service import create_access_token, decode_access_token
+
+    _, SessionLocal, _ = test_env
+    with SessionLocal() as db:
+        admin = db.query(User).filter(User.email == "admin@teste.local").first()
+        with patch("app.services.auth_service.SESSION_EXPIRE_HOURS", 0):
+            token = create_access_token(admin)
+            decoded = decode_access_token(token)
+            assert decoded is not None
+            assert "exp" not in decoded
+            assert decoded["email"] == "admin@teste.local"

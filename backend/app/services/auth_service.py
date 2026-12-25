@@ -79,13 +79,14 @@ def _b64url_decode(encoded: str) -> bytes:
 
 def create_access_token(user: User) -> str:
     header = _b64url_encode(json.dumps({"alg": "HS256", "typ": "JWT"}).encode("utf-8"))
-    exp = int(time.time()) + SESSION_EXPIRE_HOURS * 3600
     payload_data = {
         "sub": str(user.id),
         "email": user.email,
         "role": user.role,
-        "exp": exp,
     }
+    # SESSION_EXPIRE_HOURS <= 0 gera token sem expiração (indefinido)
+    if SESSION_EXPIRE_HOURS > 0:
+        payload_data["exp"] = int(time.time()) + SESSION_EXPIRE_HOURS * 3600
     payload = _b64url_encode(json.dumps(payload_data).encode("utf-8"))
     signing_input = f"{header}.{payload}".encode("ascii")
     signature = hmac.new(JWT_SECRET.encode("utf-8"), signing_input, hashlib.sha256).digest()
@@ -104,8 +105,9 @@ def decode_access_token(token: str) -> Optional[dict]:
         if not hmac.compare_digest(expected_sig, actual_sig):
             return None
         data = json.loads(_b64url_decode(payload).decode("utf-8"))
-        if int(data.get("exp", 0)) < int(time.time()):
-            return None
+        if "exp" in data and data["exp"] is not None:
+            if int(data["exp"]) < int(time.time()):
+                return None
         return data
     except Exception:
         return None

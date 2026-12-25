@@ -64,12 +64,17 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
         logger.info("Hash de senha atualizado automaticamente para Argon2id (user_id=%s).", user.id)
 
     token = create_access_token(user)
+    cookie_max_age = (
+        SESSION_EXPIRE_HOURS * 3600
+        if SESSION_EXPIRE_HOURS > 0
+        else 10 * 365 * 24 * 3600  # 10 anos quando SESSION_EXPIRE_HOURS=0 (indefinido)
+    )
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=token,
         httponly=True,
         samesite="lax",
-        max_age=SESSION_EXPIRE_HOURS * 3600,
+        max_age=cookie_max_age,
         path="/",
     )
     logger.info("Login realizado com sucesso (user_id=%s, role=%s).", user.id, user.role)

@@ -39,12 +39,8 @@ services:
       - TZ=America/Sao_Paulo
       # Fuso horário das regras de negócio do backend (cortes de data, histórico e webhooks)
       - APP_TIMEZONE=America/Sao_Paulo
-      # Domínio público principal da aplicação (ex.: roteiroflow.seudominio.com)
+      # Domínio público da aplicação (ex.: roteiroflow.seudominio.com) — usado automaticamente para MCP (PUBLIC_APP_URL) e CORS
       - APP_DOMAIN=
-      # URL pública completa usada na aba MCP & Tokens para montar o endereço /mcp (ex.: https://roteiroflow.seudominio.com)
-      - PUBLIC_APP_URL=
-      # Origens permitidas no CORS separadas por vírgula (ex.: https://roteiroflow.seudominio.com)
-      - CORS_ORIGINS=
       # Define se deve criar os 4 roteiros de demonstração na primeira inicialização (manter false em produção)
       - SEED_DEMO_DATA=false
 
@@ -77,7 +73,7 @@ services:
       #########################################################
       # [OBRIGATÓRIO] Chave secreta usada para assinar os tokens de sessão (use uma string aleatória longa e única)
       - JWT_SECRET=
-      # Duração da sessão autenticada do usuário em horas (padrão: 24 horas)
+      # Duração da sessão autenticada do usuário em horas (padrão: 24; use 0 para sessão sem expiração)
       - SESSION_EXPIRE_HOURS=24
 
       #########################################################
