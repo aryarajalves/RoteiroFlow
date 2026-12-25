@@ -1,0 +1,63 @@
+name: roteiro-mockup
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: roteiroflow-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-roteiroflow}
+      POSTGRES_USER: ${POSTGRES_USER:-roteiroflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-roteiroflow_local}
+      TZ: America/Sao_Paulo
+    ports:
+      - "5440:5432"
+    volumes:
+      - roteiroflow_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-roteiroflow} -d ${POSTGRES_DB:-roteiroflow}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.backend
+    container_name: roteiroflow-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - ../backend/.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-roteiroflow}:${POSTGRES_PASSWORD:-roteiroflow_local}@postgres:5432/${POSTGRES_DB:-roteiroflow}
+      UPLOAD_DIR: /app/uploads
+      MAX_IMAGE_SIZE_MB: ${MAX_IMAGE_SIZE_MB:-5}
+      OPENBOT_WEBHOOK_URL: ${OPENBOT_WEBHOOK_URL:-}
+      OPENBOT_WEBHOOK_SECRET: ${OPENBOT_WEBHOOK_SECRET:-}
+      ALLOW_PRIVATE_WEBHOOKS: ${ALLOW_PRIVATE_WEBHOOKS:-false}
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000,http://localhost:8080,http://127.0.0.1:8080
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
+      APP_TIMEZONE: America/Sao_Paulo
+      TZ: America/Sao_Paulo
+    ports:
+      - "8000:8000"
+    volumes:
+      - roteiroflow_uploads:/app/uploads
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.frontend
+    container_name: roteiroflow-frontend
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  roteiroflow_pgdata:
+  roteiroflow_uploads:
