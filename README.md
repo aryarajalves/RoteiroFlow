@@ -11,7 +11,7 @@ Plataforma interna para revisão e aprovação rápida de roteiros com destaque 
 ## Estrutura do projeto
 - `backend/` — API Python (FastAPI), `.env`, `.env.example`, scripts de migração e testes (`pytest`).
 - `frontend/` — Interface React (Vite) e testes (`vitest`).
-- `docker/` — `docker-compose-local.yml`, `Dockerfile.backend`, `Dockerfile.frontend` e `nginx.conf`.
+- `docker/` — `docker-compose-local.yml`, `docker-compose-producao.yml`, `Dockerfile.backend`, `Dockerfile.frontend`, `Dockerfile.producao`, `nginx.conf`, `nginx.producao.conf` e `start-producao.sh`.
 - `Arquivos/` — Documentação técnica (`DATABASE_SCHEMA_LOG.md`).
 
 ## Como rodar no localhost

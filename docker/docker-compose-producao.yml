@@ -1,0 +1,135 @@
+version: "3.7"
+
+# ==============================================================================
+# Stack de Produção - RoteiroFlow (Docker Swarm + Traefik)
+# ==============================================================================
+# Observações:
+# 1. Serviço único unificado: Frontend (React + Nginx) e Backend (FastAPI)
+#    rodam juntos no mesmo container. O Nginx atende na porta 80 e faz proxy
+#    interno de /api/ e /mcp para o FastAPI em 127.0.0.1:8000.
+# 2. Este projeto não possui worker separado.
+# 3. O banco de dados PostgreSQL é externo (já existente na infraestrutura / Swarm).
+# 4. Proibido usar :latest — mantenha sempre tag imutável no padrão X.Y.Z.
+# 5. Preencha os campos deixados em branco antes de subir a stack.
+# ==============================================================================
+
+services:
+  # ----------------------------------------------------------------------------
+  # Serviço Unificado (Frontend React/Nginx + Backend FastAPI)
+  # ----------------------------------------------------------------------------
+  roteiroflow:
+    # Imagem oficial unificada do RoteiroFlow (sem :latest)
+    image: aryalvesfernandes/roteiroflow:1.0.0
+    # Define o hostname do container no Swarm
+    hostname: "{{.Service.Name}}.{{.Task.Slot}}"
+    # Volume persistente para as imagens anexadas aos roteiros
+    volumes:
+      - roteiroflow_uploads:/app/uploads
+    # Rede pública do Swarm usada pelo Traefik
+    networks:
+      network_swarm_public:
+        aliases:
+          - roteiroflow
+    # Todas as variáveis de ambiente da aplicação declaradas explicitamente
+    environment:
+      #########################################################
+      # Configurações Gerais da Aplicação #####################
+      #########################################################
+      # Fuso horário do sistema operacional do container (usado nos logs e datas)
+      - TZ=America/Sao_Paulo
+      # Fuso horário das regras de negócio do backend (cortes de data, histórico e webhooks)
+      - APP_TIMEZONE=America/Sao_Paulo
+      # Domínio público principal da aplicação (ex.: roteiroflow.seudominio.com)
+      - APP_DOMAIN=
+      # URL pública completa usada na aba MCP & Tokens para montar o endereço /mcp (ex.: https://roteiroflow.seudominio.com)
+      - PUBLIC_APP_URL=
+      # Origens permitidas no CORS separadas por vírgula (ex.: https://roteiroflow.seudominio.com)
+      - CORS_ORIGINS=
+      # Define se deve criar os 4 roteiros de demonstração na primeira inicialização (manter false em produção)
+      - SEED_DEMO_DATA=false
+
+      #########################################################
+      # Configuração do Banco de Dados (PostgreSQL Externo) ###
+      #########################################################
+      # [OBRIGATÓRIO] String de conexão completa com o PostgreSQL externo (ex.: postgresql://usuario:senha@host:5432/banco)
+      - DATABASE_URL=
+
+      #########################################################
+      # Uploads Locais de Imagens dos Roteiros ################
+      #########################################################
+      # Pasta interna do container onde as imagens enviadas são gravadas (mapeada no volume roteiroflow_uploads)
+      - UPLOAD_DIR=/app/uploads
+      # Tamanho máximo permitido por imagem anexada, em megabytes (padrão: 5 MB)
+      - MAX_IMAGE_SIZE_MB=5
+
+      #########################################################
+      # Credenciais Iniciais do Super Admin (Único) ###########
+      #########################################################
+      # Nome exibido para o primeiro usuário Super Admin criado automaticamente no startup
+      - SUPER_ADMIN_NAME=
+      # [OBRIGATÓRIO] E-mail de login do único Super Admin (protegido contra edição/exclusão pela interface)
+      - SUPER_ADMIN_EMAIL=
+      # [OBRIGATÓRIO] Senha do Super Admin (armazenada no banco com hash Argon2id)
+      - SUPER_ADMIN_PASSWORD=
+
+      #########################################################
+      # Segurança e Sessão (Tokens JWT / Cookie HttpOnly) #####
+      #########################################################
+      # [OBRIGATÓRIO] Chave secreta usada para assinar os tokens de sessão (use uma string aleatória longa e única)
+      - JWT_SECRET=
+      # Duração da sessão autenticada do usuário em horas (padrão: 24 horas)
+      - SESSION_EXPIRE_HOURS=24
+
+      #########################################################
+      # Integração de Webhook com o OpenBot (Opcional) ########
+      #########################################################
+      # URL padrão do webhook do OpenBot (também pode ser configurada/alterada pela aba Configuração)
+      - OPENBOT_WEBHOOK_URL=
+      # Token secreto opcional enviado no header X-Webhook-Secret em cada disparo ao OpenBot
+      - OPENBOT_WEBHOOK_SECRET=
+      # Proteção SSRF: mantenha false em produção para bloquear IPs privados/loopback em URLs de webhook e imagem
+      - ALLOW_PRIVATE_WEBHOOKS=false
+
+    # Modo de Deploy no Swarm
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 1536M
+      labels:
+        # Habilita o Traefik para o RoteiroFlow
+        - traefik.enable=true
+        # Regra de roteamento pelo domínio (substitua pelo seu domínio real ao subir no Swarm)
+        - traefik.http.routers.roteiroflow.rule=Host(`roteiroflow.seudominio.com`)
+        # Entrypoint seguro HTTPS
+        - traefik.http.routers.roteiroflow.entrypoints=websecure
+        # Certificado SSL automático via Let's Encrypt
+        - traefik.http.routers.roteiroflow.tls.certresolver=letsencryptresolver
+        # Serviço do Traefik
+        - traefik.http.routers.roteiroflow.service=roteiroflow
+        # Porta interna do Nginx (que serve o frontend e faz proxy de /api/ e /mcp)
+        - traefik.http.services.roteiroflow.loadbalancer.server.port=80
+        - traefik.http.services.roteiroflow.loadbalancer.passHostHeader=true
+
+# ==============================================================================
+# Definição Global de Volumes
+# ==============================================================================
+volumes:
+  # Volume persistente para imagens anexadas aos roteiros
+  roteiroflow_uploads:
+    external: false
+    name: roteiroflow_uploads
+
+# ==============================================================================
+# Definição Global das Redes Swarm
+# ==============================================================================
+networks:
+  # Rede pública existente para comunicação externa com o Traefik
+  network_swarm_public:
+    external: true
+    name: network_swarm_public
